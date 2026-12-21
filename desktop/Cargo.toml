@@ -1,0 +1,7 @@
+[package]
+name = "mimo-pocket"
+version = "1.0.2"
+edition = "2021"
+[dependencies]
+tao = "=0.34.5"
+wry = "=0.53.5"

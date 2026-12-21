@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#efefed">
+<title>Mimo Pocket — Rekorder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 36'%3E%3Cpath stroke='%23ff5000' stroke-linecap='round' stroke-width='5.6' d='M4 15v6m8.5-12v18M21 4v28m8.5-20v12M38 15v6'/%3E%3C/svg%3E">
+<style>
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('fonts/space.woff2') format('woff2');
+    font-weight: 300 700;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('fonts/plex.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+  }
+  :root {
+    --paper: #efefed;
+    --ink: #131312;
+    --accent: #ff5000;
+    --muted: #535350;
+    --line: #c8c8c4;
+    --gutter: clamp(24px, 4.6vw, 104px);
+    --edge: clamp(22px, 4.5vh, 70px);
+    --mono: 'IBM Plex Mono', monospace;
+    color: var(--ink);
+    background: var(--paper);
+    font: 500 16px/1.35 'Space Grotesk', sans-serif;
+    letter-spacing: -.03em;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body, h1, h2, p, ul, fieldset { margin: 0 }
+  ::selection { background: var(--accent); color: white }
+  a, button, input, select {
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  a, button, .brand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    gap: .55em;
+    min-height: 44px;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  a, button, select, [type=checkbox], [type=range] { cursor: pointer }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
+  :disabled { opacity: .5; cursor: default }
+  svg {
+    width: 1.32em;
+    height: 1.32em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  header, nav, footer, .status, .library-title, .storage-label, .range-label, .output-actions, .dialog-actions, .dialog-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+  }
+  header {
+    margin: var(--edge) var(--gutter) 0;
+    font-size: clamp(15px, 1.14vw, 20px);
+  }
+  .brand { font-size: clamp(21px, 1.65vw, 32px); font-weight: 690; letter-spacing: -.052em; gap: .44em }
+  .brand svg { width: 1.55em; height: auto; stroke-width: 5.6; color: var(--accent) }
+  nav { gap: clamp(24px, 3vw, 60px) }
+  .primary {
+    padding: .86em 1.4em;
+    background: var(--ink);
+    color: white;
+    border-radius: 4em;
+    white-space: nowrap;
+  }
+  .primary svg { color: var(--accent); stroke-width: 2 }
+  main { max-width: 1220px; margin: auto; padding: 0 var(--gutter) var(--edge) }
+  .console {
+    display: grid;
+    justify-items: center;
+    margin: clamp(56px, 10vh, 150px) auto;
+    font-size: clamp(16px, 1.35vw, 22px);
+  }
+  .status { justify-content: center; flex-wrap: wrap; gap: .45em 1em }
+  .status h1 { font: inherit; letter-spacing: inherit }
+  .battery { display: flex; align-items: center; gap: .5em; font: 500 .9em var(--mono); letter-spacing: -.04em }
+  .cell {
+    position: relative;
+    border: 1.6px solid;
+    width: 1.58em;
+    height: .88em;
+    border-radius: .2em;
+    margin-right: .18em;
+    padding: 2px;
+  }
+  .cell:after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    left: calc(100% + 3px);
+    height: 50%;
+    width: 2px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  #cell-fill { display: block; height: 100%; background: currentColor }
+  .charging { color: #06783e }
+  .battery.powered svg { color: #06783e }
+  .battery:not(.charging):not(.powered) svg, #battery-mode:empty { display: none }
+  .battery svg { fill: currentColor; stroke: none; margin-right: -.52em }
+  #time { font: 500 clamp(42px, 12vw, 166px)/1.22 var(--mono); letter-spacing: -.04em; margin: .02em .04em .06em 0 }
+  .meter { display: flex; width: clamp(190px, 26vw, 390px); gap: 1.4%; height: 14px; margin-bottom: 1.8em }
+  .meter span { flex: 1; background: var(--line); transition: background .1s }
+  .meter .active { background: var(--ink) }
+  .meter .active:nth-child(n+20), .record-icon { background: var(--accent) }
+  .record-icon { width: .86em; height: .86em; border-radius: 50% }
+  [data-live] .record-icon { border-radius: 2px }
+  [data-live] #state { color: #bc3b00 }
+  .library-title { flex-wrap: wrap; margin-bottom: clamp(22px, 3vw, 42px) }
+  h2 { font-size: clamp(45px, 6vw, 96px); font-weight: 580; letter-spacing: -.06em; line-height: 1.1 }
+  h2 span, .clip:before, footer svg { color: var(--accent) }
+  .storage { width: max(24%, 225px); color: var(--muted) }
+  .storage-label { font-size: .94rem }
+  progress {
+    display: block;
+    appearance: none;
+    margin-top: 9px;
+    width: 100%;
+    height: 4px;
+    background: var(--line);
+    border: none;
+  }
+  progress::-webkit-progress-bar { background: var(--line) }
+  progress::-webkit-progress-value { background: var(--ink) }
+  progress::-moz-progress-bar { background: var(--ink) }
+  #library-status, .clip, footer, dialog form { border-top: 1px solid var(--line) }
+  #library-status, .clip { padding: clamp(22px, 2.45vw, 42px) 0 }
+  #library-status, .details, .network-info, #connection { color: var(--muted); line-height: 1.52; font-weight: 430; letter-spacing: -.02em }
+  ul { padding: 0; counter-reset: clip }
+  .clip {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 9% 1fr auto;
+    gap: 15px;
+    counter-increment: clip;
+  }
+  .clip:before { content: counter(clip, decimal-leading-zero); font: 500 16px var(--mono); align-self: start; padding-top: .48em }
+  .clip-title { font-size: clamp(21px, 2.2vw, 32px); font-weight: 580; letter-spacing: -.055em }
+  .clip-duration, output { display: block; font: 500 15px var(--mono); color: var(--muted); letter-spacing: -.025em }
+  .clip-duration { margin-top: 6px; overflow-wrap: anywhere }
+  #edit-tools { display:flex; align-items:center; flex-wrap:wrap; gap:10px 24px; padding:0 0 16px; }
+  #edit-tools button { min-height:42px; font-size:16px; }
+  #edit { margin-left:auto }
+  #delete-selection { background:var(--ink); color:white; border-radius:30px; padding:6px 18px }
+  #delete-selection:disabled { opacity:.45 }
+  #edit-result { margin-bottom:14px; font:500 14px var(--mono); }
+  .clip input[type=checkbox] { appearance:auto; width:24px; height:24px; accent-color:var(--accent); cursor:pointer }
+  .clip.selectable { grid-template-columns:9% minmax(0,1fr) auto; cursor:pointer }
+  .clip.selectable:has(:checked) { background:#ff50000b }
+  .clip-actions { display: flex; gap: .7em }
+  .action, .close { border: 1px solid #b9b9b4; border-radius: 50%; width: 46px; height: 46px }
+  .action:first-child { background: var(--ink); color: white; border: 0 }
+  audio { width: 100%; grid-column: 2 / -1 }
+  footer { padding-top: 1.4em; flex-wrap: wrap; gap: .4em }
+  footer svg { width: 1em }
+  dialog {
+    width: min(94vw, 610px);
+    max-width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    color: inherit;
+    background: var(--paper);
+    border: 0;
+    border-radius: 18px;
+    padding: 0 clamp(20px, 4vw, 44px);
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop { background: rgb(19 19 18 / .44) }
+  .dialog-title { position: sticky; top: 0; z-index: 1; padding: 1.6rem 0; background: var(--paper) }
+  dialog h2 { font-size: clamp(26px, 7.3vw, 45px) }
+  dialog form { padding: 1.5em 0 }
+  fieldset { min-width: 0; padding: 0; border: 0 }
+  legend { padding: 0 0 .75em; font-size: 1.45em; font-weight: 580; letter-spacing: -.05em }
+  label { display: block }
+  .standby-checkbox { display: flex; align-items: center; gap: .7em; cursor: pointer }
+  input, select { display: block; width: 100%; margin: .5em 0 0; accent-color: var(--accent) }
+  input[type=range] { height: 24px }
+  input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0 }
+  input[type=text], input[type=password], select { border: 1px solid #aaa9a4; border-radius: 6px; padding: .7em .8em; background: #f9f9f7 }
+  .network-fields, .output-fields { display: grid; gap: 1em }
+  .dialog-actions, .output-actions { flex-wrap: wrap; gap: .6em }
+  .dialog-actions { margin-top: 1em }
+  .output-actions .primary, .dialog-actions .primary { margin-left: auto }
+  .network-info { padding-bottom: 1.5em; overflow-wrap: anywhere }
+  .details { font-size: .94em }
+  #network-form .primary { margin-top: 1.4em }
+  #network-dialog .dialog-actions { margin: 0 0 1.4em }
+  .network-info a, .network-fields .plain { text-decoration: underline; text-underline-offset: .28em; justify-self: start }
+  .feedback, .error { color: #a43000 }
+  #feedback { margin: 1em auto 0; text-align: center; max-width: 42ch }
+  #network-error, #settings-error { margin: .8em 0 }
+  @media (hover: hover) {
+    a:hover, button:enabled:hover { color: #c53e00 }
+    .primary:enabled:hover, .action:hover, .action:first-child:hover, .close:hover { color: white; background: #30302f; border-color: transparent }
+  }
+  @media (max-width: 680px) {
+    :root { --gutter: 5vw; --edge: 25px }
+    header, footer { font-size: 14px }
+    .brand { font-size: 19px }
+    nav { gap: 1.15em }
+    nav .primary { padding: 0; width: 44px; height: 44px }
+    nav .primary svg { width: 21px; height: 21px }
+    nav .primary span { display: none }
+    .console { margin: clamp(44px, 8vh, 92px) 0 }
+    #time { font-size: 18vw; margin-block: .1em .2em }
+    .meter { height: 10px; margin-bottom: 1.55em }
+    .storage { width: 100% }
+    .clip { grid-template-columns: 1fr auto; gap: 12px }
+    .clip:before { display: none }
+    .clip.selectable { grid-template-columns:minmax(0,1fr) auto }
+    #edit-tools { gap:6px 12px }
+    #edit-tools button { font-size:14px }
+    .clip-actions { gap: 5px }
+    .action { width: 44px; height: 44px }
+    .clip-title { font-size: 19px }
+    .clip-duration { font-size: 13px }
+    audio { grid-column: 1 / -1 }
+    .dialog-title { padding: 1em 0 }
+  }
+  @media (max-width: 380px) {
+    .brand { font-size: 17px }
+    .clip { grid-template-columns: 1fr }
+  }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="remove" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 42 36"><path d="M4 15v6m8.5-12v18M21 4v28m8.5-20v12M38 15v6"/></svg>Mimo Pocket</div>
+  <nav aria-label="Gerät">
+    <button id="network-button" type="button" disabled>WLAN</button>
+    <button id="settings-button" class="primary" type="button" aria-label="Einstellungen" disabled>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+      <span>Einstellungen</span>
+    </button>
+  </nav>
+</header>
+<main>
+  <section id="console" class="console" aria-labelledby="recorder-title">
+    <div class="status">
+      <h1 id="recorder-title">Rekorder · <span id="state" role="status">Verbinde …</span></h1>
+      <div class="battery" role="img" id="battery" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 1 4 14h7l-1 9 10-13h-7z"/></svg>
+        <span class="cell" aria-hidden="true"><span id="cell-fill"></span></span>
+        <span id="battery-value"></span><span id="battery-mode"></span>
+      </div>
+    </div>
+    <div id="time" role="timer" aria-label="Aufnahmedauer">00:00:00</div>
+    <div id="meter" class="meter" aria-hidden="true"></div>
+    <button id="record" type="button" class="primary" disabled><span class="record-icon" aria-hidden="true"></span><span id="record-text">Aufnahme starten</span></button>
+    <p id="feedback" role="alert" class="feedback" hidden></p>
+  </section>
+  <section class="library" aria-labelledby="library-title">
+    <div class="library-title">
+      <h2 id="library-title">Aufnahmen<span>.</span></h2>
+      <div class="storage" id="storage" hidden>
+        <div class="storage-label"><span id="storage-type"></span><span id="storage-value"></span></div>
+        <progress id="storage-bar" aria-label="Speicherbelegung" value="0" max="1"></progress>
+      </div>
+    </div>
+    <p id="library-status" role="status">Verbindung wird aufgebaut.</p>
+    <div id="edit-tools" hidden>
+      <button id="select-all" type="button" hidden>Alle auswählen</button>
+      <button id="delete-selection" type="button" hidden disabled>Löschen</button>
+      <button id="edit" type="button">Bearbeiten</button>
+    </div>
+    <p id="edit-result" role="status" hidden></p>
+    <ul id="clips"></ul>
+  </section>
+  <footer>
+    <span id="connection" role="status">Verbindung …</span>
+    <a href="http://localhost:8766/" target="_blank" rel="noopener">Mimo Pocket Studio öffnen<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+  </footer>
+</main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-title">
+    <h2 id="settings-title">Einstellungen<span>.</span></h2>
+    <button type="button" id="close-settings" class="close" aria-label="Schließen"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <form id="output-form">
+    <fieldset class="output-fields">
+      <legend>Ausgabe</legend>
+      <label><span class="range-label">Displayhelligkeit <output id="brightness-value" for="brightness"></output></span>
+        <input id="brightness" name="brightness" type="range" min="10" max="100" step="1">
+      </label>
+      <label><span class="range-label">Lautsprecher <output id="volume-value" for="volume"></output></span>
+        <input id="volume" name="volume" type="range" min="0" max="100" step="1">
+      </label>
+      <label class="standby-checkbox"><input name="batteryStandby" type="checkbox"><span id="standbyTitle">Auf Akku automatisch ausschalten</span></label>
+      <p class="details" id="pocketHelp" hidden>PWR kurz öffnet oder verlängert das WLAN um fünf Minuten. BOOT startet und stoppt die Aufnahme. Nach dem Speichern beginnen fünf neue Minuten. PWR beim ersten Abschaltton loslassen. Über USB bleibt das Gerät danach in Ruhe, auf Akku schaltet es aus.</p>
+      <p class="details" id="round-help" hidden>WLAN läuft nur während Sync. Nach dem Speichern hast du am Gerät acht Sekunden für einen Tag. Danach schaltet es sich aus.</p>
+      <div class="output-actions">
+        <button id="test-volume" class="plain" type="button" hidden>Testton</button>
+        <button id="apply-output" class="primary" type="submit">Übernehmen</button>
+      </div>
+      <p id="output-feedback" class="output-feedback" role="status" hidden></p>
+    </fieldset>
+  </form>
+  <form id="device-tags-form">
+    <fieldset class="network-fields">
+      <legend>Tags nach der Aufnahme</legend>
+      <label>Tag 1<input name="tag0" type="text" maxlength="16" autocomplete="off"></label>
+      <label>Tag 2<input name="tag1" type="text" maxlength="16" autocomplete="off"></label>
+      <label>Tag 3<input name="tag2" type="text" maxlength="16" autocomplete="off"></label>
+      <label>Tag 4<input name="tag3" type="text" maxlength="16" autocomplete="off"></label>
+      <p class="details">Alle Felder leer lassen, um die Auswahl zu überspringen.</p>
+      <button id="save-device-tags" class="plain" type="submit">Tags speichern</button>
+      <p id="device-tags-feedback" class="feedback" role="status" hidden></p>
+    </fieldset>
+  </form>
+  <form id="ota-form" hidden>
+    <fieldset>
+      <legend>Firmware <span id="ota-version"></span></legend>
+      <label><input id="ota-auto" type="checkbox"> Updates über mimopocket.com prüfen</label>
+      <p class="details" id="ota-check">Signierte .mimo-Datei wählen. Während des Updates eingeschaltet lassen.</p>
+      <input id="ota-file" aria-label="Firmware-Datei" type="file" accept=".mimo" style="max-width:100%">
+      <button class="plain" id="ota-submit" type="submit" disabled>Installieren</button>
+      <progress hidden id="ota-progress" max="100" style="accent-color:#ff5a14"></progress>
+      <p class="feedback" role="status" id="ota-feedback" hidden></p>
+    </fieldset>
+  </form>
+  <form id="login-form">
+    <fieldset class="network-fields">
+      <legend>Web-Anmeldung</legend>
+      <label class="standby-checkbox"><input name="enabled" type="checkbox">Anmeldung verlangen</label>
+      <div id="login-fields" class="network-fields" hidden>
+        <label>Benutzername<input name="username" type="text" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Neues Passwort<input name="password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required></label>
+        <label>Passwort wiederholen<input name="confirmPassword" type="password" minlength="8" maxlength="64" autocomplete="new-password" required></label>
+        <p class="details">Für den Benutzernamen sind Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich möglich. Das Passwort braucht mindestens acht Zeichen.</p>
+      </div>
+      <button id="save-login" class="plain" type="submit">Anmeldung speichern</button>
+      <p id="login-feedback" class="feedback" role="status" hidden></p>
+    </fieldset>
+  </form>
+  <form id="settings-form">
+    <fieldset>
+      <legend>Speicher</legend>
+      <label>Speicherort<select name="useSd"><option value="0">Interner Flash</option><option value="1">microSD</option></select></label>
+    </fieldset>
+    <p id="settings-error" class="feedback" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="submit" id="save-settings" class="primary">Speichern und neu starten</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="network-dialog" aria-labelledby="network-title">
+  <div class="dialog-title">
+    <h2 id="network-title">Heimnetz<span>.</span></h2>
+    <button type="button" id="close-network" class="close" aria-label="Schließen"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <div class="network-info">
+    <p id="network-state" role="status">WLAN-Status wird geladen …</p>
+    <div id="home-addresses" hidden>
+      <p><a id="home-ip" target="_blank" rel="noopener"></a></p>
+      <p><a id="home-host" target="_blank" rel="noopener" hidden></a></p>
+      <p class="details">Wechsle ins Heim-WLAN und öffne eine der Adressen. Falls der Webzugang geschützt ist, verwende deine eingerichteten Anmeldedaten.</p>
+    </div>
+  </div>
+  <form id="network-form" hidden>
+    <fieldset class="network-fields">
+      <legend>2,4-GHz-WLAN</legend>
+      <label>WLAN-Name<input name="ssid" type="text" required maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label>WLAN-Passwort<input name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password"></label>
+    </fieldset>
+    <button id="join-network" class="primary" type="submit">Mit Heimnetz verbinden</button>
+  </form>
+  <p id="network-error" class="feedback" role="alert" hidden></p>
+  <div class="dialog-actions">
+    <button id="forget-network" class="plain" type="button" hidden>Heimnetz trennen</button>
+  </div>
+</dialog>
+<script>
+  const el = (id) => document.getElementById(id);
+  const state = { status: null, connected: false, busy: false, poll: null, clips: [], libraryReady: false, audio: null, restartUntil: 0, saved: false };
+  const form = el('settings-form');
+  const outputForm = el('output-form');
+  const loginForm = el('login-form');
+  const tagsForm = el('device-tags-form');
+  let lastOutput;
+  let openOutputOnConnect = location.hash === '#ausgabe';
+  const networkDialog = el('network-dialog');
+  const networkForm = el('network-form');
+  let networkBusy = false;
+  let networkTimer;
+  let networkView = 0;
+
+  for (let i = 0; i < 24; i++) el('meter').append(document.createElement('span'));
+
+  async function api(path, method = 'GET', payload) {
+    const response = await fetch('/api/' + path, {
+      method,
+      cache: 'no-store',
+      headers: method === 'GET' ? {} : { 'X-Mimo-Pocket-Request': '1' },
+      body: payload && new URLSearchParams(payload),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || 'Anfrage fehlgeschlagen.');
+    }
+    return response.json();
+  }
+
+  function formatTime(ms) {
+    const seconds = Math.floor(ms / 1000);
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map((number) => String(number).padStart(2, '0')).join(':');
+  }
+
+  function sizeLabel(bytes) {
+    return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(bytes / 1048576) + ' MiB';
+  }
+
+  function feedback(message, id = 'feedback') {
+    if (id === 'feedback' && state.connected && !state.status.recording && isRound()) {
+      const { storageReady, micReady, canRecord, fault } = state.status;
+      if (!message || message === fault) {
+        if (!storageReady) {
+          message = fault?.includes('FAT32') ? fault : 'Schalte Mimo Pocket aus und setze eine microSD-Karte mit FAT32 ein.';
+        } else if (micReady && canRecord === false) {
+          message = fault || 'Schaffe Platz auf der microSD-Karte. Sichere und lösche ältere Aufnahmen.';
+        }
+      }
+    }
+    el(id).hidden = !message;
+    el(id).textContent = message || '';
+  }
+
+  function isRound() {
+    return state.status?.battery?.estimated === true || lastOutput?.round === true;
+  }
+
+  function showBattery(b) {
+    const row = el('battery');
+    const round = isRound();
+    row.hidden = !b && !round;
+    const known = b && b.available !== false && b.present;
+    const percent = known && Number.isInteger(b.percent) && b.percent >= 0 && b.percent <= 100;
+    const charging = Boolean(known && b.charging && (round ? percent : b.usb));
+    el('battery-value').textContent = percent ? (round ? '≈' : '') + b.percent + ' %' : '-- %';
+    el('cell-fill').style.width = (percent ? b.percent : 0) + '%';
+    row.classList.toggle('charging', charging);
+    const powered = Boolean(round && b?.usb);
+    row.classList.toggle('powered', powered);
+    const description = percent ? 'Akkustand ' + (round ? 'geschätzt ' : '') + b.percent + ' %' : 'Akkustand unbekannt';
+    row.title = description + (charging ? (round ? ' · Laden erkannt (Schätzung)' : ' · Wird geladen') : powered ? ' · Stromanschluss erkannt, Ladestrom unbekannt' : '');
+    row.setAttribute('aria-label', row.title);
+    el('battery-mode').textContent = round || !b ? '' : charging ? 'Lädt' :
+      b.usb ? b.full ? 'USB · Voll' : 'USB' : !b.present ? 'Kein Akku' : '';
+  }
+
+  function updateControls() {
+    editControls();
+    const { status, connected, busy } = state;
+    const live = connected && status.recording;
+    const restarting = Date.now() < state.restartUntil;
+    const tagging = Boolean(status?.tagging);
+    showBattery(connected && !restarting ? status?.battery : null);
+    el('connection').textContent = restarting ? 'Neustart …' : connected ? 'Verbunden' : 'Verbindung getrennt';
+    el('console').toggleAttribute('data-live', live);
+    const cardMissing = connected && isRound() && !status.storageReady;
+    const cardFull = connected && isRound() && status.storageReady && status.micReady && status.canRecord === false;
+    el('state').textContent = state.saved ? 'Gespeichert' : live ? 'Läuft' : !connected ? 'Offline' :
+      cardMissing ? 'microSD fehlt' : cardFull ? 'microSD voll' : !status.micReady ? 'Mikrofon fehlt' :
+      !status.storageReady ? 'Speicher fehlt' : tagging ? 'Tag am Gerät wählen' : 'Bereit';
+    el('record-text').textContent = live ? (isRound() ? 'Speichern & ausschalten' : 'Aufnahme stoppen') : 'Aufnahme starten';
+    el('record').disabled = busy || !connected || restarting || tagging || (!live && (!status.micReady || !status.storageReady || cardFull));
+    el('settings-button').disabled = busy || !connected || restarting || live;
+    el('network-button').disabled = busy || !connected || restarting;
+    el('time').textContent = formatTime(status?.ms || 0);
+    const level = live ? Math.max(0, Math.min(24, Math.ceil(24 * (1 + Math.log10(Math.max(1, status.peak) / 32768) / 2.5)))) : 0;
+    Array.from(el('meter').children).forEach((bar, i) => bar.classList.toggle('active', i < level));
+    el('storage').hidden = !connected || !status?.storageReady;
+    if (status?.storageReady) {
+      el('storage-type').textContent = isRound() || status.sd ? 'microSD' : 'Interner Speicher';
+      el('storage-value').textContent = sizeLabel(Math.max(0, status.total - status.used)) + ' frei';
+      el('storage-bar').value = status.total > 0 ? status.used / status.total : 0;
+    }
+  }
+
+  function clipLabel(id) {
+    const epoch = Number(id.slice(0, 10));
+    return epoch ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(epoch * 1000)) : 'Aufnahme ' + id.slice(11);
+  }
+
+  function stopPlayback() {
+    if (!state.audio) return;
+    state.audio.pause();
+    state.audio.removeAttribute('src');
+    state.audio.load();
+    state.audio.remove();
+    state.audio = null;
+  }
+
+  let editing = false;
+  const selection = new Set();
+  function editControls() {
+    el('edit').textContent = editing ? 'Fertig' : 'Bearbeiten';
+    el('select-all').hidden = el('delete-selection').hidden = !editing;
+    el('select-all').textContent = selection.size===state.clips.length ? 'Auswahl aufheben' : 'Alle auswählen';
+    el('delete-selection').textContent = selection.size ? selection.size+' löschen' : 'Löschen';
+    el('delete-selection').disabled = state.busy || !selection.size;
+    el('edit').disabled = el('select-all').disabled = state.busy;
+    for (const box of document.querySelectorAll('#clips input')) box.disabled=state.busy;
+  }
+  function reportEdit(text) {
+    el('edit-result').textContent=text;
+    el('edit-result').hidden=!text;
+  }
+  el('edit').onclick = () => {
+    stopPlayback();
+    selection.clear();
+    editing=!editing;
+    reportEdit('');
+    renderClips();
+  };
+  el('select-all').onclick = () => {
+    const all=selection.size===state.clips.length;
+    selection.clear();
+    if (!all) for (const clip of state.clips) selection.add(clip.id);
+    renderClips();
+  };
+  el('delete-selection').onclick = async () => {
+    if (state.busy || !selection.size || !state.libraryReady) return;
+    const ids=[...selection], snapshot=state.status;
+    const what=ids.length===1 ? 'Eine Aufnahme' : (ids.length===state.clips.length?'Alle ':'')+ids.length+' Aufnahmen';
+    if (!window.confirm(what+' endgültig vom Mimo Pocket löschen? Nur auf dem Gerät. Lokale Kopien, Transkripte und Obsidian-Notizen bleiben erhalten.')) return;
+    let done=0;
+    await transact(async () => {
+      try {
+        stopPlayback();
+        const now=await api('status');
+        if (now.deviceId!==snapshot.deviceId || now.sd!==snapshot.sd || now.revision!==snapshot.revision ||
+            !now.storageReady || now.playing || now.recording || now.tagging) throw Error('Gerät oder Liste geändert. Bitte neu auswählen.');
+        for (const id of ids) {
+          reportEdit('Lösche '+(done+1)+' von '+ids.length+' …');
+          const params = new URLSearchParams({id,device:snapshot.deviceId,rev:(snapshot.revision+done)>>>0,sd:Number(snapshot.sd)});
+          await api('audio?'+params,'DELETE');
+          ++done;
+        }
+        reportEdit(done===1?'Eine Aufnahme vom Gerät gelöscht.':done+' Aufnahmen vom Gerät gelöscht.');
+      } catch (e) {
+        reportEdit(done+' von '+ids.length+' Löschungen bestätigt. '+e.message);
+      } finally {
+        editing=false;
+        selection.clear();
+        state.libraryReady=false;
+      }
+    });
+  };
+
+  function renderClips() {
+    const list = el('clips');
+    list.replaceChildren();
+    const count = state.libraryReady && state.connected && !state.status?.recording && !state.status?.tagging;
+    el('library-title').setAttribute('aria-label', count ? 'Aufnahmen · ' + state.clips.length : 'Aufnahmen');
+    const message = state.saved ? 'Gespeichert. Falls Tags eingerichtet sind, jetzt am Gerät auswählen. Danach schaltet sich Mimo Pocket aus. Zum Abrufen Sync erneut starten.' :
+      !state.connected && isRound() ? 'Starte den Sync-Modus auf Mimo Pocket, um die Verbindung wiederherzustellen.' :
+      !state.connected ? 'Keine Verbindung zum Gerät.' :
+      state.status.recording && isRound() ? 'Nach dem Speichern schaltet sich Mimo Pocket aus.' :
+      state.status.recording ? 'Die Aufnahmen sind nach dem Speichern wieder verfügbar.' :
+      state.status.tagging ? 'Tag am Rekorder auswählen …' :
+      !state.status.storageReady && isRound() ? 'Keine microSD-Karte verfügbar.' :
+      !state.status.storageReady ? 'Der ausgewählte Speicher ist nicht verfügbar.' :
+      !state.libraryReady ? 'Aufnahmen werden geladen …' :
+      !state.clips.length ? 'Hier erscheinen deine gespeicherten Aufnahmen.' : '';
+    el('library-status').textContent = message;
+    el('library-status').hidden = !message;
+    el('edit-tools').hidden=Boolean(message);
+    if (message) { editing=false; selection.clear(); return; }
+    editControls();
+    for (const clip of state.clips) {
+      const row = document.createElement('li');
+      const details = document.createElement('div');
+      const title = document.createElement('span');
+      const duration = document.createElement('span');
+      const actions = document.createElement('div');
+      const play = document.createElement('button');
+      const download = document.createElement('a');
+      const remove = document.createElement('button');
+      const source = '/api/audio?id=' + encodeURIComponent(clip.id);
+
+      row.className = 'clip';
+      title.className = 'clip-title';
+      title.textContent = clipLabel(clip.id);
+      duration.className = 'clip-duration';
+      duration.textContent = formatTime(clip.ms) + (clip.tag ? ' · ' + clip.tag : '');
+      if (editing) {
+        const box=document.createElement('input');
+        box.type='checkbox';
+        box.checked=selection.has(clip.id);
+        box.setAttribute('aria-label',title.textContent+' auswählen');
+        box.onchange=() => {
+          if (box.checked) selection.add(clip.id); else selection.delete(clip.id);
+          editControls();
+        };
+        row.classList.add('selectable');
+        row.onclick=e=>{ if(e.target!==box && !state.busy) box.click(); };
+        details.append(title,duration);
+        row.append(details,box);
+        list.append(row);
+        continue;
+      }
+      actions.className = 'clip-actions';
+      for (const action of [play, download, remove]) action.className = 'action';
+      play.type = remove.type = 'button';
+      for (const [action, icon, name] of [[play, 'play', 'Abspielen'], [download, 'download', 'WAV herunterladen'], [remove, 'remove', 'Löschen']]) {
+        action.title = name;
+        action.setAttribute('aria-label', name + ' · ' + title.textContent);
+        action.innerHTML = '<svg aria-hidden="true"><use href="#' + icon + '"/></svg>';
+      }
+      play.addEventListener('click', () => {
+        if (state.busy) return;
+        stopPlayback();
+        const player = document.createElement('audio');
+        player.controls = true;
+        player.setAttribute('aria-label', 'Aufnahme vom ' + title.textContent);
+        player.src = source;
+        row.append(player);
+        state.audio = player;
+        player.play().catch(() => feedback('Die Aufnahme konnte nicht abgespielt werden.'));
+      });
+      download.href = source + '&download=1';
+      download.download = 'mimo-pocket-' + clip.id + '.wav';
+      remove.addEventListener('click', () => {
+        if (!state.busy && window.confirm('Aufnahme vom ' + title.textContent + ' nur vom Gerät löschen?')) {
+          transact(async () => {
+            stopPlayback();
+            await api('audio?id=' + encodeURIComponent(clip.id), 'DELETE');
+            state.libraryReady = false;
+          });
+        }
+      });
+      details.append(title, duration);
+      actions.append(play, download, remove);
+      row.append(details, actions);
+      list.append(row);
+    }
+  }
+
+  async function refresh() {
+    if (state.poll) return state.poll;
+    state.poll = (async () => {
+      const previous = state.status;
+      const wasConnected = state.connected;
+      try {
+        state.status = await api('status');
+        state.connected = true;
+        state.saved = false;
+        const changed = !previous || previous.recording !== state.status.recording ||
+          previous.tagging !== state.status.tagging ||
+          previous.storageReady !== state.status.storageReady || previous.sd !== state.status.sd ||
+          previous.revision !== state.status.revision || previous.deviceId !== state.status.deviceId;
+        if (changed) {
+          stopPlayback();
+          state.libraryReady = false;
+          renderClips();
+        }
+        if (state.status.storageReady && !state.status.recording && !state.status.tagging && !state.libraryReady) {
+          state.clips = (await api('recordings')).sort((a, b) => b.id.localeCompare(a.id));
+          state.libraryReady = true;
+          renderClips();
+        } else if (!wasConnected) renderClips();
+        if (!previous || previous.fault !== state.status.fault || !wasConnected ||
+            previous.canRecord !== state.status.canRecord || previous.storageReady !== state.status.storageReady) {
+          feedback(state.status.fault);
+        }
+      } catch (error) {
+        state.connected = false;
+        if (wasConnected || !previous) renderClips();
+      } finally {
+        updateControls();
+      }
+    })();
+    try { await state.poll; } finally { state.poll = null; }
+  }
+
+  async function transact(action) {
+    state.busy = true;
+    updateControls();
+    feedback('');
+    try {
+      if (state.poll) await state.poll;
+      await action();
+      if (!state.saved) await refresh();
+    } catch (error) {
+      feedback(error.message);
+    } finally {
+      state.busy = false;
+      updateControls();
+    }
+  }
+
+  el('record').addEventListener('click', () => transact(async () => {
+    stopPlayback();
+    if (state.status.recording) {
+      await api('stop', 'POST');
+      if (isRound()) {
+        state.saved = true;
+        state.connected = state.libraryReady = false;
+        renderClips();
+      }
+    } else await api('start', 'POST', { epoch: Math.floor(Date.now() / 1000) });
+  }));
+
+  function showOutputValues() {
+    for (const name of ['brightness', 'volume']) {
+      el(name + '-value').textContent = outputForm.elements[name].value + ' %';
+    }
+  }
+
+  function showOutputFeedback(message, failed = false) {
+    const result = el('output-feedback');
+    result.hidden = !message;
+    result.textContent = message;
+    result.classList.toggle('error', failed);
+  }
+
+  function showOutput(settings) {
+    lastOutput = settings;
+    for (const name of ['brightness', 'volume']) outputForm.elements[name].value = settings[name];
+    outputForm.elements.batteryStandby.checked = Boolean(settings.batteryStandby);
+    showOutputValues();
+  }
+
+  const otaForm = el('ota-form'), otaFile = el('ota-file'), otaButton = el('ota-submit');
+  const otaBase = 'https://mimopocket.com/installer/';
+  let installed = 0, candidate;
+  const versionLabel = n => [Math.floor(n/10000), Math.floor(n/100)%100, n%100].join('.');
+  function checkCandidate(file) {
+    candidate = null;
+    otaButton.disabled = true;
+    if (!file) return;
+    if (file.size > 0x290000+96) return feedback('Datei ist zu groß.', 'ota-feedback');
+    file.slice(0,16).arrayBuffer().then(buf => {
+      const header = new DataView(buf);
+      if (buf.byteLength!==16 || new TextDecoder().decode(buf.slice(0,8))!=='MIMO146C' ||
+          header.getUint32(12,true)+16 >= file.size) return feedback('Ungültige Mimo-Datei.', 'ota-feedback');
+      const next = header.getUint32(8,true);
+      if (next<=installed) return feedback('Diese Version ist bereits installiert oder älter.', 'ota-feedback');
+      candidate = file;
+      otaButton.disabled = false;
+      feedback('Version '+versionLabel(next)+' bereit. Das Gerät prüft die Signatur.', 'ota-feedback');
+    });
+  }
+  otaFile.onchange = () => checkCandidate(otaFile.files[0]);
+  async function checkRelease() {
+    const hint = el('ota-check');
+    hint.textContent = 'Signierte .mimo-Datei wählen. Während des Updates eingeschaltet lassen.';
+    if (!el('ota-auto').checked) return;
+    try {
+      const r = await fetch(otaBase+'ota.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)});
+      if (!r.ok) throw Error();
+      const data = await r.json();
+      if (data.model!=='MIMO146C' || !Number.isInteger(data.release)) throw Error();
+      if (data.release<=installed) { hint.textContent='Firmware ist aktuell.'; return; }
+      const a = document.createElement('a');
+      a.href=otaBase+'Mimo-Pocket.mimo';
+      a.rel='noreferrer'; a.target='_blank';
+      a.textContent='Version '+versionLabel(data.release)+' herunterladen';
+      hint.replaceChildren(a,' und unten auswählen.');
+    } catch { hint.textContent='Updateprüfung nicht erreichbar. Eine lokale .mimo-Datei funktioniert weiterhin.'; }
+  }
+  el('ota-auto').onchange=()=>{
+    try { localStorage.setItem('mimo-check',el('ota-auto').checked?'1':'0'); } catch {}
+    checkRelease();
+  };
+  otaForm.onsubmit = async event => {
+    event.preventDefault();
+    if (state.busy || !candidate || !confirm('Update installieren und Mimo Pocket neu starten?')) return;
+    const bar=el('ota-progress');
+    state.busy=true;
+    otaButton.disabled=otaFile.disabled=true;
+    updateControls();
+    try {
+      if (state.poll) await state.poll;
+      stopPlayback();
+      bar.hidden=false; bar.value=0;
+      feedback('Übertragung läuft …','ota-feedback');
+      await new Promise((resolve,reject)=>{
+        const req=new XMLHttpRequest(), data=new FormData();
+        data.append('firmware',candidate,'update.mimo');
+        req.open('POST','/api/firmware');
+        req.timeout=120000;
+        req.setRequestHeader('X-Mimo-Pocket-Request','1');
+        req.upload.onprogress=e=>{
+          if (e.lengthComputable) bar.value=100*e.loaded/e.total;
+          if (bar.value===100) feedback('Signatur und Installation werden geprüft …','ota-feedback');
+        };
+        req.onerror=req.ontimeout=()=>reject(Error('Verbindung unterbrochen. Version nach dem Neustart prüfen.'));
+        req.onload=()=>{
+          let result;
+          try { result=JSON.parse(req.responseText); } catch {}
+          if (req.status===200 && result) resolve();
+          else reject(Error(result?.error || 'Installation fehlgeschlagen.'));
+        };
+        req.send(data);
+      });
+      candidate=null;
+      feedback('Neustart. Nach fünf Sekunden Sync öffnen und die Version prüfen.','ota-feedback');
+    } catch (e) { feedback(e.message,'ota-feedback'); }
+    finally {
+      bar.hidden=true; state.busy=false; otaFile.disabled=false; otaButton.disabled=!candidate;
+      updateControls();
+    }
+  };
+
+  const openSettings = () => transact(async () => {
+    if (el('settings-dialog').open) return;
+    const output = await api('output');
+    const login = await api('web-login');
+    const round = output.round === true || isRound();
+    el('pocketHelp').hidden = !output.headless;
+    el('round-help').hidden = !round;
+    otaForm.hidden = !round || !output.release;
+    if (!otaForm.hidden) {
+      installed=output.release;
+      el('ota-version').textContent=versionLabel(installed);
+      otaFile.value=''; checkCandidate(null);
+      feedback('','ota-feedback');
+      try { el('ota-auto').checked=localStorage.getItem('mimo-check')==='1'; } catch {}
+      checkRelease();
+    }
+    el('standbyTitle').textContent = round ? 'Auf Akku nach 2 Minuten Leerlauf ausschalten' :
+      output.headless ? 'Nach fünf Minuten ausschalten (USB im Ruhemodus)' : 'Auf Akku automatisch ausschalten';
+    tagsForm.hidden = Boolean(output.headless);
+    outputForm.elements.brightness.closest('label').hidden = Boolean(output.headless);
+    const tags = tagsForm.hidden ? [] : await api('device-tags');
+    form.hidden = round;
+    if (!round) form.elements.useSd.value = String((await api('settings')).useSd);
+    el('test-volume').hidden = !output.headless && !round;
+    showOutput(output);
+    showOutputFeedback('');
+    showLogin(login);
+    showDeviceTags(tags);
+    feedback('', 'device-tags-feedback');
+    feedback('', 'login-feedback');
+    feedback('', 'settings-error');
+    el('settings-dialog').showModal();
+    el('settings-dialog').scrollTop = 0;
+  });
+  el('settings-button').addEventListener('click', openSettings);
+  outputForm.addEventListener('input', () => {
+    showOutputValues();
+    showOutputFeedback('Zum Speichern „Übernehmen“ wählen.');
+  });
+  el('test-volume').addEventListener('click', async () => {
+    const volume = Number(el('volume').value);
+    const button = el('test-volume');
+    button.disabled = el('volume').disabled = el('apply-output').disabled = true;
+    try {
+      const result = await api('output/test', 'POST', { volume });
+      showOutputFeedback((result.played ? 'Testton mit ' + volume + ' %.' : 'Stumm.') +
+        (volume !== lastOutput.volume ? ' Zum Speichern „Übernehmen“ wählen.' : ''));
+    } catch (error) {
+      showOutputFeedback(error.message, true);
+    } finally {
+      button.disabled = el('volume').disabled = el('apply-output').disabled = false;
+    }
+  });
+  outputForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const apply = el('apply-output');
+    const fields = ['brightness', 'volume', 'batteryStandby'];
+    const values = {
+      brightness: Number(outputForm.elements.brightness.value),
+      volume: Number(outputForm.elements.volume.value),
+      batteryStandby: Number(outputForm.elements.batteryStandby.checked),
+    };
+    const payload = Object.fromEntries(fields.filter(name => values[name] !== lastOutput[name])
+      .map(name => [name, values[name]]));
+    if (!Object.keys(payload).length) {
+      showOutputFeedback('Die Werte sind bereits eingestellt.');
+      return;
+    }
+    for (const name of fields) outputForm.elements[name].disabled = true;
+    apply.disabled = el('test-volume').disabled = true;
+    try {
+      showOutput(await api('output', 'POST', payload));
+      showOutputFeedback('Übernommen.');
+    } catch (error) {
+      showOutputFeedback(error.message, true);
+    } finally {
+      for (const name of fields) outputForm.elements[name].disabled = false;
+      apply.disabled = el('test-volume').disabled = false;
+    }
+  });
+  function showDeviceTags(tags) {
+    for (let index = 0; index < 4; ++index) tagsForm.elements['tag' + index].value = tags[index] || '';
+  }
+
+  tagsForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = el('save-device-tags');
+    button.disabled = true;
+    try {
+      showDeviceTags(await api('device-tags', 'POST', Object.fromEntries(new FormData(tagsForm))));
+      feedback('Tags gespeichert.', 'device-tags-feedback');
+    } catch (error) {
+      feedback(error.message, 'device-tags-feedback');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  function showLoginFields() {
+    const enabled = loginForm.elements.enabled.checked;
+    el('login-fields').hidden = !enabled;
+    for (const name of ['username', 'password', 'confirmPassword']) loginForm.elements[name].disabled = !enabled;
+  }
+
+  function showLogin(settings) {
+    loginForm.elements.enabled.checked = settings.enabled;
+    loginForm.elements.username.value = settings.username;
+    loginForm.elements.password.value = '';
+    loginForm.elements.confirmPassword.value = '';
+    showLoginFields();
+  }
+
+  loginForm.elements.enabled.addEventListener('change', showLoginFields);
+  el('settings-dialog').addEventListener('close', () => {
+    loginForm.elements.password.value = '';
+    loginForm.elements.confirmPassword.value = '';
+  });
+  loginForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const fields = loginForm.elements;
+    const enabled = fields.enabled.checked;
+    const payload = { enabled: Number(enabled) };
+    if (enabled) {
+      payload.username = fields.username.value.trim();
+      payload.password = fields.password.value;
+      if (!/^[A-Za-z0-9._-]{1,32}$/.test(payload.username) || !/^[ -~]{8,64}$/.test(payload.password)) {
+        feedback('Prüfe den Benutzernamen und verwende acht bis 64 Standardzeichen für das Passwort.', 'login-feedback');
+        return;
+      }
+      if (payload.password !== fields.confirmPassword.value) {
+        feedback('Die Passwörter stimmen nicht überein.', 'login-feedback');
+        return;
+      }
+    }
+    const save = el('save-login');
+    save.disabled = true;
+    feedback('', 'login-feedback');
+    try {
+      showLogin(await api('web-login', 'POST', payload));
+      if (enabled) location.reload();
+      else feedback('Web-Anmeldung ist ausgeschaltet.', 'login-feedback');
+    } catch (error) {
+      feedback(error.message, 'login-feedback');
+    } finally {
+      save.disabled = false;
+    }
+  });
+  el('close-settings').addEventListener('click', () => el('settings-dialog').close());
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (isRound()) return;
+    const save = el('save-settings');
+    save.disabled = true;
+    feedback('', 'settings-error');
+    try {
+      if (state.poll) await state.poll;
+      const payload = { useSd: form.elements.useSd.value };
+      await api('settings', 'POST', payload);
+      el('settings-dialog').close();
+      stopPlayback();
+      state.libraryReady = false;
+      state.restartUntil = Date.now() + 5500;
+      state.connected = false;
+      renderClips();
+      updateControls();
+    } catch (error) {
+      feedback(error.message, 'settings-error');
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  function showAddress(id, value) {
+    const link = el(id);
+    link.hidden = !value;
+    link.textContent = value;
+    if (value) link.href = 'http://' + value + '/';
+    else link.removeAttribute('href');
+  }
+
+  function showNetwork(cfg) {
+    const descriptions = {
+      setup: 'Wähle dein Heim-WLAN, damit du Mimo Pocket auch von dort erreichst.',
+      connecting: 'Mimo Pocket verbindet sich. Das Geräte-WLAN kann dabei kurz wechseln.',
+      connected: 'Mimo Pocket ist mit dem Heimnetz verbunden.',
+      offline: 'Das gespeicherte Heimnetz ist gerade nicht erreichbar.',
+    };
+    el('network-state').textContent = descriptions[cfg.state];
+    el('home-addresses').hidden = !cfg.ip;
+    showAddress('home-ip', cfg.ip);
+    showAddress('home-host', cfg.hostname);
+    networkForm.hidden = !cfg.setup;
+    el('forget-network').hidden = !cfg.setup || !cfg.saved;
+    const disabled = networkBusy || cfg.state === 'connecting' || Boolean(state.status?.recording);
+    el('join-network').disabled = disabled;
+    el('forget-network').disabled = disabled;
+    feedback(cfg.message, 'network-error');
+  }
+
+  async function pollNetwork(view) {
+    if (!networkDialog.open || view !== networkView) return;
+    if (!networkBusy) {
+      try {
+        const cfg = await api('network');
+        if (networkDialog.open && view === networkView && !networkBusy) showNetwork(cfg);
+      } catch {
+        if (networkDialog.open && view === networkView && !networkBusy) {
+          el('network-state').textContent = 'WLAN-Status wird erneut abgefragt …';
+        }
+      }
+    }
+    if (networkDialog.open && view === networkView) {
+      networkTimer = setTimeout(() => pollNetwork(view), 1500);
+    }
+  }
+
+  async function changeNetwork(method, payload) {
+    networkBusy = true;
+    el('join-network').disabled = true;
+    el('forget-network').disabled = true;
+    feedback('', 'network-error');
+    try {
+      await api('network', method, payload);
+      if (method === 'POST') {
+        el('network-state').textContent = 'Mimo Pocket verbindet sich mit dem Heim-WLAN …';
+      }
+    } catch (error) {
+      feedback(error.message, 'network-error');
+    } finally {
+      networkForm.elements.password.value = '';
+      networkBusy = false;
+    }
+  }
+
+  el('network-button').addEventListener('click', () => {
+    if (networkDialog.open) return;
+    el('network-state').textContent = 'WLAN-Status wird geladen …';
+    networkForm.hidden = true;
+    el('home-addresses').hidden = true;
+    el('forget-network').hidden = true;
+    feedback('', 'network-error');
+    networkDialog.showModal();
+    pollNetwork(++networkView);
+  });
+  networkDialog.addEventListener('close', () => {
+    ++networkView;
+    clearTimeout(networkTimer);
+    networkForm.elements.password.value = '';
+  });
+  el('close-network').addEventListener('click', () => networkDialog.close());
+  networkForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (networkBusy) return;
+    changeNetwork('POST', {
+      ssid: networkForm.elements.ssid.value,
+      password: networkForm.elements.password.value,
+    });
+  });
+  el('forget-network').addEventListener('click', () => {
+    if (!networkBusy && window.confirm('Gespeichertes Heim-WLAN von Mimo Pocket entfernen?')) {
+      changeNetwork('DELETE');
+    }
+  });
+
+  async function poll() {
+    if (!state.busy && Date.now() >= state.restartUntil) await refresh();
+    if (openOutputOnConnect && state.connected && !state.status.recording) {
+      openOutputOnConnect = false;
+      await openSettings();
+    }
+    setTimeout(poll, state.connected && state.status.recording ? 300 : 1700);
+  }
+
+  poll();
+</script>
+</body>
+</html>
