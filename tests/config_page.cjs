@@ -86,6 +86,13 @@ async function test(browser) {
   await page.waitForSelector('.clip');
   await shot('desktop');
   const originals = [...mocks.recordings];
+  mocks.recordings.unshift({id:'0000000000-00000001',ms:4400,sequence:2});
+  mocks.recordings.push({id:'0000000000-ffffffff',ms:2200,sequence:1},{id:'0000000000-12341234',ms:3100});
+  await page.reload();
+  await page.waitForSelector('.clip');
+  const labels=await page.locator('.clip').allTextContents();
+  assert(labels[0].includes('00000001') && labels[1].includes('ffffffff') && labels[2].includes('12341234'));
+  mocks.recordings = [...originals];
   mocks.recordings.push({id:'1797100041-00000001',ms:1700});
   await page.reload();
   await page.click('#edit');

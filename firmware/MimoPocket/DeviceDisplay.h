@@ -20,6 +20,7 @@ struct BatteryStatus {
 };
 
 struct DeviceClip {
+  uint32_t sequence = 0;
   char id[20] = {};
   uint32_t ms = 0;
 };

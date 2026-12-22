@@ -510,7 +510,7 @@
 
   function clipLabel(id) {
     const epoch = Number(id.slice(0, 10));
-    return epoch ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(epoch * 1000)) : 'Aufnahme ' + id.slice(11);
+    return epoch ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(epoch * 1000)) : 'Ohne Datum · ' + id.slice(11);
   }
 
   function stopPlayback() {
@@ -687,7 +687,10 @@
           renderClips();
         }
         if (state.status.storageReady && !state.status.recording && !state.status.tagging && !state.libraryReady) {
-          state.clips = (await api('recordings')).sort((a, b) => b.id.localeCompare(a.id));
+          const rows = (await api('recordings')).reverse();
+          const dated = !rows.some(c => !c.sequence && c.id.startsWith('0000000000'));
+          state.clips = rows.sort((a,b) => (b.sequence || 0) - (a.sequence || 0) ||
+            (dated && !a.sequence ? Number(b.id.slice(0,10)) - Number(a.id.slice(0,10)) : 0));
           state.libraryReady = true;
           renderClips();
         } else if (!wasConnected) renderClips();

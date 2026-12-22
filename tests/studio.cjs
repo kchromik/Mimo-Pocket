@@ -8,6 +8,7 @@ try {
  page.on('pageerror',err=>errors.push(err.message));
  page.setDefaultTimeout(4500);
  const clips=Array.from({length:6},(_,i)=>({key:'abc/'+i,id:String(1797850500-i*12000)+'-abc12345',ms:60000+i*3400,createdAt:1797850500-i*12000,tags:i%2?[]:['Idee'],transcribed:true,summarized:false,job:{},preview:['Die finale Abstimmung mit dem Designteam ist für Donnerstag geplant.','Die erste Testaufnahme im neuen Studio.','Den Prototyp morgen ins Büro mitnehmen und den Aufbau dokumentieren.'][i%3]}));
+ Object.assign(clips[0],{id:'0000000000-00000001',createdAt:null,importedAt:1797850500});
  let removed=0;
  const config={host:'192.168.1.20',paired:true,whisper:true,autoProcess:true,chatgpt:'missing',obsidianPath:'/Notizen/Mimo Pocket'};
  await page.route('**/*',route=>{
@@ -23,6 +24,7 @@ try {
  });
  await page.goto('http://127.0.0.1:8766/');
  await page.waitForSelector('.memo-card');
+ assert((await page.locator('.memo-card').first().innerText()).includes('Importiert'));
  await page.evaluate(()=>document.fonts.ready);
  if(process.env.SHOTS)await page.screenshot({path:'studio.png'});
  await page.click('#settings');

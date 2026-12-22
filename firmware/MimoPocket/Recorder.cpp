@@ -300,9 +300,30 @@ String publishedPath(const String &partPath) {
   return partPath.substring(0, partPath.length() - 5) + ".wav";
 }
 
+// Keep ID and timestamp intact. Only the monotonic counter lives in NVS.
+// An unavailable counter or a full card must never prevent publishing the WAV.
+void rememberOrder(const String &wav) {
+  const uint32_t next = prefs.getUInt("clipSeq", 0) + 1;
+  if (!next || prefs.putUInt("clipSeq", next) != sizeof(next)) return;
+  File file = storage->open(wav.substring(0, wav.length() - 4) + ".ord", FILE_WRITE);
+  if (file) file.write(reinterpret_cast<const uint8_t *>(&next), sizeof(next));
+}
+
+uint32_t clipOrder(const String &id) {
+  const String path = clipPath(id, ".ord");
+  if (!storage->exists(path)) return 0;
+  File file = storage->open(path);
+  uint32_t value = 0;
+  if (!file || file.size() != sizeof(value) ||
+      file.read(reinterpret_cast<uint8_t *>(&value), sizeof(value)) != sizeof(value)) return 0;
+  return value;
+}
+
 bool publishClip(const String &partPath) {
   const String finalPath = publishedPath(partPath);
-  return !storage->exists(finalPath) && storage->rename(partPath, finalPath);
+  if (storage->exists(finalPath) || !storage->rename(partPath, finalPath)) return false;
+  rememberOrder(finalPath);
+  return true;
 }
 
 uint32_t wavAudioSize(File &file, bool allowPlaceholder = false) {
@@ -1047,6 +1068,7 @@ void listRecordings() {
     first = false;
     const String tag = readClipTag(id);
     batch += "{\"id\":\"" + id + "\",\"ms\":" + String((entry.size() - headerSize) / 32);
+    batch += ",\"sequence\":" + String(clipOrder(id));
     if (tag.length()) batch += ",\"tag\":\"" + tag + "\"";
     batch += '}';
     if (batch.length() >= 1024) {
@@ -1138,6 +1160,7 @@ int removeClip(const String &id) {
   if (!storage->exists(path)) return 404;
   if (!storage->remove(path)) return 500;
   storage->remove(clipPath(id, ".tag"));
+  storage->remove(clipPath(id, ".ord"));
 #ifdef MIMO_POCKET_ROUND
   if (fault == fullCard && hasRecordingSpace(totalStorage(), usedStorage())) fault = "";
 #endif
@@ -1740,10 +1763,18 @@ void refreshDeviceClips(uint32_t revision) {
       DeviceClip clip;
       id.toCharArray(clip.id, sizeof(clip.id));
       clip.ms = (entry.size() - headerSize) / 32;
+      clip.sequence = clipOrder(id);
       deviceClips.push_back(clip);
     }
-    std::sort(deviceClips.begin(), deviceClips.end(), [](const DeviceClip &a, const DeviceClip &b) {
-      return strcmp(a.id, b.id) > 0;
+    // Legacy files without a clock have no exact timestamp. Preserve reverse directory
+    // order for those batches instead of comparing their random ID suffixes.
+    std::reverse(deviceClips.begin(), deviceClips.end());
+    const bool dated = std::none_of(deviceClips.begin(), deviceClips.end(), [](const DeviceClip &c) {
+      return !c.sequence && !strncmp(c.id, "0000000000", 10);
+    });
+    std::stable_sort(deviceClips.begin(), deviceClips.end(), [dated](const DeviceClip &a, const DeviceClip &b) {
+      if (a.sequence != b.sequence) return a.sequence > b.sequence;
+      return dated && !a.sequence && strncmp(a.id, b.id, 10) > 0;
     });
   }
   clipPage = clipPageCount() ? min(clipPage, clipPageCount() - 1) : 0;

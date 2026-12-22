@@ -203,6 +203,7 @@ class Library:
             cached = (versions, self.memo_preview(key), self.speech_uncertain(key))
             self.preview_cache[key] = cached
         return {
+            "importedAt": audio.stat().st_mtime,
             "createdAt": timestamp or None, "preview": cached[1],
             "key": key, "id": audio.stem, "ms": inspect_audio(audio), "job": job, "tags": self.tags(key),
             "uncertain": cached[2],
@@ -260,15 +261,14 @@ class Library:
         terms = query.casefold().split()
         result = []
         for clip in self.records():
-            stamp = datetime.fromtimestamp(clip["createdAt"]) if clip["createdAt"] else None
-            if selected_day and (not stamp or stamp.date() != selected_day):
+            stamp = datetime.fromtimestamp(clip["createdAt"] or clip["importedAt"])
+            if selected_day and stamp.date() != selected_day:
                 continue
             parts = [clip["id"], *clip["tags"]]
-            if stamp:
-                parts.extend([stamp.strftime("%d.%m.%Y %H:%M:%S"), stamp.strftime("%d.%m.%Y, %H:%M:%S"),
+            parts.extend([stamp.strftime("%d.%m.%Y %H:%M:%S"), stamp.strftime("%d.%m.%Y, %H:%M:%S"),
                               stamp.strftime("%Y-%m-%d")])
-            else:
-                parts.append("Datum unbekannt")
+            if not clip["createdAt"]:
+                parts.append("Importiert Datum unbekannt")
             try:
                 if clip["transcribed"]:
                     text = json.loads(self.path(clip["key"], ".transcript.json").read_text(encoding="utf-8"))["text"]
@@ -294,7 +294,7 @@ class Library:
                         indexed.append(self.record(child.name + "/" + audio.stem))
                     except (OSError, LibraryError, wave.Error, EOFError):
                         continue
-        return sorted(indexed, key=lambda clip: clip["id"], reverse=True)
+        return sorted(indexed, key=lambda c: (c["createdAt"] or c["importedAt"], c["importedAt"]), reverse=True)
 
     def detail(self, key):
         clip = self.record(key)
@@ -440,6 +440,13 @@ class Library:
                                                     and CLIP_ID.fullmatch(row["id"]) for row in rows):
                 raise LibraryError("Ungültige Aufnahmeliste.")
             if selection is None:
+                # Prefer the same fallback as the library, including before the next automatic sync.
+                for row in rows:
+                    audio = self.path(device + "/" + row["id"])
+                    if audio.is_file():
+                        row["importedAt"] = audio.stat().st_mtime
+                rows.reverse()
+                rows.sort(key=lambda r: int(r["id"][:10]) or r.get("importedAt", float("inf")), reverse=True)
                 return {"device":device, "revision":rev, "rows":rows}
             ids = selection.get("ids")
             if (selection.get("device") != device or selection.get("revision") != rev
@@ -513,7 +520,12 @@ class Library:
                 self.sync_state = {**self.sync_state, "state": "waiting", "message": "Mimo Pocket nimmt auf. Der Sync wartet."}
                 return
             added = 0
-            for entry in recorder.json("/api/recordings"):
+            # FAT can reuse directory slots after deletion. Download in save order
+            # so import times preserve the order of undated clips within a batch.
+            rows = recorder.json("/api/recordings")
+            if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+                raise LibraryError("Ungültige Aufnahmeliste.")
+            for entry in sorted(rows, key=lambda r: r["sequence"] if type(r.get("sequence")) is int else 0):
                 clip_id = entry.get("id", "")
                 if not CLIP_ID.fullmatch(clip_id):
                     continue

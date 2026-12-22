@@ -65,6 +65,7 @@ struct Storage {
     File open(const String&,int) { return {}; }
 } disk;
 auto storage=&disk;
+void rememberOrder(const String &) {}
 String publishedPath(const String&) { return "clip.wav"; }
 void startAccessPoint() { wifiReady=true; }
 bool stopWiFi() { wifiReady=false; return true; }

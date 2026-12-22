@@ -395,6 +395,7 @@ const memoDate = new Intl.DateTimeFormat('de-DE', {
 function label(clip) {
   const epoch = clip.createdAt ?? Number(clip.id.slice(0,10));
   return epoch ? memoDate.format(new Date(epoch * 1000))
+    : clip.importedAt ? 'Importiert ' + memoDate.format(new Date(clip.importedAt * 1000))
     : 'Memo ' + clip.id.slice(-4) + ' · Datum unbekannt';
 }
 

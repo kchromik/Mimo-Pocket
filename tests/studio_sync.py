@@ -56,3 +56,24 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(server,'Recorder',Record
     assert server.export_notes(lib,root)['saved']==2
     assert first.read_text().endswith('Meine Ergänzung')
     print('Sync, tags, vault, idempotency, invalid selection and device-only deletion passed')
+
+    # Clock unavailable after power-off. A smaller random suffix must not bury the newest import.
+    import os
+    from datetime import datetime
+    items.extend([dict(id='0000000000-ffffffff'),dict(id='0000000000-00000001')])
+    lib.sync()
+    for i, row in enumerate(items):
+        stamp = 1800000000 + i
+        os.utime(lib.path(state["deviceId"] + "/" + row["id"]), (stamp, stamp))
+    lib.sync()
+    top = lib.records()[0]
+    assert top["id"] == items[-1]["id"] and top["createdAt"] is None
+    assert top["importedAt"] == stamp
+    assert lib.device_library()["rows"][0]["id"] == top["id"]
+    assert top["key"] in lib.search("Importiert", datetime.fromtimestamp(stamp).date().isoformat())
+    print("Undated imports sorted, labeled and searchable by import date")
+
+    items.extend([dict(id="0000000000-00000003", sequence=3), dict(id="0000000000-00000002", sequence=2)])
+    with patch.object(lib, "download", wraps=lib.download) as downloads:
+        lib.sync()
+        assert [call.args[1].split("/")[1] for call in downloads.call_args_list] == [items[-1]["id"], items[-2]["id"]]
